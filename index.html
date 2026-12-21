@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head><link rel="manifest" href="./manifest.webmanifest">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#eaffdf">
+<title>غذا بدون تبلت</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eaffdf;color:#000;font:16px Tahoma,Arial,sans-serif;padding:14px}
+main{max-width:720px;margin:auto;padding:18px 18px 85px;border:2px solid #000;border-radius:18px}
+h1{text-align:center;font-size:1.55rem}.center{text-align:center}
+.card{background:#d4f5c7;border:2px solid #000;border-radius:12px;padding:14px;margin:12px 0}
+label{display:block;margin:12px 0;font-weight:bold}
+input{display:block;width:100%;padding:10px;margin-top:6px;background:#eaffdf;color:#000;border:2px solid #000;border-radius:8px;font:inherit}
+button{background:#000;color:#eaffdf;border:2px solid #000;border-radius:8px;padding:10px 12px;margin:4px 2px;font:inherit;cursor:pointer}
+button.secondary{background:#eaffdf;color:#000}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid #376127;outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.grid .card{text-align:center;margin:0}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.day{text-align:center;border:2px solid #000;border-radius:8px;background:#eaffdf;padding:8px 2px;font-size:.75rem;white-space:pre-line}
+.day.done{background:#000;color:#eaffdf}
+.row{border-top:1px solid #000;padding:10px 0}.row:first-child{border:0}
+#cameraButton{position:fixed;left:16px;bottom:16px;z-index:10;border-radius:40px;box-shadow:3px 3px #426535}
+#cameraBox{position:relative}video{display:block;width:100%;max-height:380px;background:#000;border-radius:10px;transform:scaleX(-1)}
+#cameraStatus,#message,#authMessage{min-height:1.5em;font-weight:bold}
+[hidden]{display:none!important}
+@media(max-width:450px){.grid{grid-template-columns:1fr}.day{font-size:.65rem}}
+</style>
+</head>
+<body>
+<main>
+<h1>🍽️ غذا بدون تبلت</h1>
+<p id="date" class="center"></p>
+<div id="fatal" class="card" hidden role="alert"></div>
+
+<section id="auth" hidden>
+  <div class="card"><small>داده‌ها فقط در همین مرورگر/اپ ذخیره می‌شوند. برای جلوگیری از حذف تصادفی، مرتب فایل پشتیبان بگیر.</small></div>
+  <div id="signupBox" class="card">
+    <h2>ثبت‌نام</h2>
+    <label>نام کاربری<input id="signupName" autocomplete="username"></label>
+    <label>رمز عبور، حداقل ۸ نویسه<input id="signupPass" type="password" autocomplete="new-password"></label>
+    <button id="signupBtn">ساخت حساب</button>
+    <button id="goLogin" class="secondary">حساب دارم؛ ورود</button>
+  </div>
+  <div id="loginBox" class="card" hidden>
+    <h2>ورود</h2>
+    <label>نام کاربری<input id="loginName" autocomplete="username"></label>
+    <label>رمز عبور<input id="loginPass" type="password" autocomplete="current-password"></label>
+    <button id="loginBtn">ورود</button>
+    <button id="goSignup" class="secondary">ثبت‌نام</button>
+  </div>
+  <p id="authMessage" role="status"></p>
+</section>
+
+<section id="app" hidden>
+  <p>سلام، <strong id="who"></strong>!</p>
+  <div class="grid">
+    <div class="card">امتیاز غذا<br><strong id="score">۰</strong></div>
+    <div class="card">استریک<br><strong id="streak">۰</strong> روز</div>
+    <div class="card">پاداش بعدی<br><strong id="nextReward">۲۰</strong></div>
+  </div>
+  <div class="card center" id="streakWidget"><strong>🔥 ۰ روز استریک</strong></div>
+
+  <div class="card">
+    <h2>وعده‌های امروز</h2>
+    <p id="todayStatus"></p>
+    <button id="lunchBtn">ثبت ناهار بدون تبلت</button>
+    <button id="dinnerBtn">ثبت شام بدون تبلت</button>
+    <button id="tabletBtn" class="secondary">یک وعده با تبلت؛ بدون امتیاز</button>
+    <p><small>وعدهٔ با تبلت امتیاز ندارد و سهمیه‌اش یک وعده در هر ماه است.</small></p>
+  </div>
+
+  <div class="card">
+    <h2>🏊 جبران روز با شنا</h2>
+    <p>اگر امروز <strong>هیچ‌کدام</strong> از وعده‌ها را ثبت نکرده‌ای، می‌توانی ماهی یک بار با ۵ شنای سوئدی استریک آن روز را نگه داری. این کار امتیاز غذا نمی‌دهد.</p>
+    <p id="rescueStatus"></p>
+    <p>شناهای شمارش‌شده در نوبت فعلی: <strong id="pushupCount">۰</strong> / ۵</p>
+    <button id="rescueBtn" disabled>ثبت جبران پس از ۵ شنا</button>
+  </div>
+
+  <div class="card" id="cameraBox" hidden>
+    <h2>تشخیص شنا با دوربین</h2>
+    <video id="video" autoplay playsinline muted></video>
+    <p id="cameraStatus" role="status"></p>
+    <button id="stopCameraBtn" class="secondary">بستن دوربین</button>
+    <p><small>گوشی را ثابت، روبه‌روی پهلوی بدن و با فاصله بگذار؛ هر دو دست و تمام بالاتنه باید دیده شوند. فیلم روی سرور آپلود نمی‌شود. بار اول، مدل تشخیص حرکت از اینترنت دانلود می‌شود.</small></p>
+  </div>
+
+  <div class="card"><h2>۷ روز گذشته</h2><div id="history" class="days"></div></div>
+  <div class="card"><h2>🎁 پاداش‌ها</h2><div id="rewards"></div></div>
+  <div class="card"><h2>🏆 لیدربرد همین دستگاه</h2><div id="leaderboard"></div></div>
+
+  <div class="card">
+    <h2>اعلان‌ها</h2>
+    <button id="notifyBtn">فعال‌کردن اعلان</button>
+    <p><small>تشویق ۵ دقیقه بعد از ثبت و یادآوری وعده‌های ثبت‌نشده فقط وقتی برنامه باز است بررسی می‌شوند. اعلان تضمینی در پس‌زمینه، به امکانات بومی اپ نیاز دارد.</small></p>
+  </div>
+  <div class="card">
+    <h2>پشتیبان‌گیری</h2>
+    <button id="exportBtn">دریافت فایل پشتیبان</button>
+    <label>بازگردانی فایل پشتیبان<input id="importFile" type="file" accept=".json,application/json"></label>
+    <small>فایل پشتیبان شامل اطلاعات حساب‌هاست؛ آن را محرمانه نگه دار. بازگردانی، اطلاعات موجود را جایگزین می‌کند.</small>
+  </div>
+  <button id="logoutBtn" class="secondary">خروج</button>
+  <p id="message" role="status"></p>
+</section>
+</main>
+
+<button id="cameraButton" hidden>📷 دوربین شنا</button>
+
+<script type="module">
+const $=id=>document.getElementById(id);
+const fa=n=>new Intl.NumberFormat('fa-IR').format(n);
+const DB_NAME='meal-without-tablet-db',STORE='accounts';
+const poseVersion='0.10.22';
+const poseBase=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${poseVersion}`;
+const poseModel='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const suggestions=['یک پیاده‌روی کوتاه','یک بازی خانوادگی','یک خوراکی خوشمزه','یک ساعت سرگرمی دلخواه','یک کتاب یا وسیلهٔ کوچک'];
+let db,current=null,busy=false;
+let stream=null,landmarker=null,cameraRunning=false,frameId=0;
+let pushups=0,phase='unknown',lastRep=0,sessionDay=null;
+const praiseTimers=new Map();
+
+function parts(date,locale,options){
+  return Object.fromEntries(new Intl.DateTimeFormat(locale,{timeZone:'Asia/Tehran',...options})
+    .formatToParts(date).map(x=>[x.type,x.value]));
+}
+function dayKey(date=new Date()){
+  const p=parts(date,'en-CA',{year:'numeric',month:'2-digit',day:'2-digit'});
+  return `${p.year}-${p.month}-${p.day}`;
+}
+function monthKey(date=new Date()){
+  const p=parts(date,'en-US-u-ca-persian',{year:'numeric',month:'2-digit'});
+  return `${p.year}-${p.month}`;
+}
+function jalali(date=new Date(),opts={weekday:'long',year:'numeric',month:'long',day:'numeric'}){
+  return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{timeZone:'Asia/Tehran',...opts}).format(date);
+}
+function tehranMinutes(){
+  const p=parts(new Date(),'en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  return Number(p.hour)*60+Number(p.minute);
+}
+function showMessage(text,inAuth=false){$(inAuth?'authMessage':'message').textContent=text}
+function openDB(){return new Promise((resolve,reject)=>{
+  const r=indexedDB.open(DB_NAME,1);
+  r.onupgradeneeded=()=>{
+    if(!r.result.objectStoreNames.contains(STORE))
+      r.result.createObjectStore(STORE,{keyPath:'name'});
+  };
+  r.onsuccess=()=>resolve(r.result);
+  r.onerror=()=>reject(r.error||Error('بازکردن پایگاه داده ناموفق بود.'));
+  r.onblocked=()=>reject(Error('پایگاه داده در پنجرهٔ دیگری باز است.'));
+})}
+function getAccount(name){return new Promise((resolve,reject)=>{
+  const r=db.transaction(STORE,'readonly').objectStore(STORE).get(name);
+  r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error);
+})}
+function allAccounts(){return new Promise((resolve,reject)=>{
+  const r=db.transaction(STORE,'readonly').objectStore(STORE).getAll();
+  r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error);
+})}
+function saveAccount(a){return new Promise((resolve,reject)=>{
+  const tx=db.transaction(STORE,'readwrite');
+  tx.objectStore(STORE).put(a);
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+})}
+function replaceAccounts(accounts){return new Promise((resolve,reject)=>{
+  const tx=db.transaction(STORE,'readwrite'),s=tx.objectStore(STORE);
+  s.clear();for(const a of accounts)s.put(a);
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+})}
+function hex(bytes){return [...bytes].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function unhex(text){return Uint8Array.from(text.match(/.{2}/g).map(x=>parseInt(x,16)))}
+async function hash(password,salt){
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
+  return hex(new Uint8Array(await crypto.subtle.deriveBits({
+    name:'PBKDF2',salt:unhex(salt),iterations:210000,hash:'SHA-256'
+  },key,256)));
+}
+function sameHash(a,b){
+  if(a.length!==b.length)return false;
+  let difference=0;
+  for(let i=0;i<a.length;i++)difference|=a.charCodeAt(i)^b.charCodeAt(i);
+  return difference===0;
+}
+function scoreOf(a){
+  return Object.values(a.meals||{}).reduce((sum,d)=>
+    sum+Number(d.lunch==='done')+Number(d.dinner==='done'),0);
+}
+function completed(a,key){
+  const d=a.meals?.[key]||{};
+  return d.lunch==='done'||d.dinner==='done'||d.rescue===true;
+}
+function streakOf(a){
+  let date=new Date(),count=0;
+  if(!completed(a,dayKey(date)))date=new Date(date.getTime()-86400000);
+  for(let i=0;i<10000;i++){
+    if(!completed(a,dayKey(date)))break;
+    count++;
+    date=new Date(date.getTime()-86400000);
+  }
+  return count;
+}
+function rescueUsed(a,month){
+  return Object.values(a.meals||{}).some(d=>d.rescue===true&&d.month===month);
+}
+function tabletUsed(a,month){
+  return Object.values(a.meals||{}).some(d=>
+    d.month===month&&(d.lunch==='tablet'||d.dinner==='tablet'));
+}
+function showAuth(login=false){
+  $('auth').hidden=false;$('app').hidden=true;$('cameraButton').hidden=true;
+  $('signupBox').hidden=login;$('loginBox').hidden=!login;
+}
+function status(x){return x==='done'?'✅ بدون تبلت':x==='tablet'?'📱 با تبلت':'ثبت نشده'}
+async function render(){
+  if(!current)return;
+  const a=await getAccount(current);
+  if(!a){current=null;showAuth(true);return}
+  const day=dayKey(),month=monthKey(),d=a.meals?.[day]||{};
+  const score=scoreOf(a),streak=streakOf(a);
+  $('who').textContent=current;
+  $('score').textContent=fa(score);
+  $('streak').textContent=fa(streak);
+  $('nextReward').textContent=fa((Math.floor(score/20)+1)*20);
+  $('streakWidget').textContent=`🔥 ${fa(streak)} روز استریک`;
+  $('todayStatus').textContent=`ناهار: ${status(d.lunch)} | شام: ${status(d.dinner)}`;
+  $('lunchBtn').disabled=!!d.lunch||!!d.rescue;
+  $('dinnerBtn').disabled=!!d.dinner||!!d.rescue;
+  $('tabletBtn').disabled=!!d.rescue||tabletUsed(a,month)||!!(d.lunch&&d.dinner);
+  const eligible=!d.lunch&&!d.dinner&&!d.rescue&&!rescueUsed(a,month);
+  $('rescueBtn').disabled=!eligible||pushups<5||sessionDay!==day;
+  $('rescueStatus').textContent=d.rescue?'✅ استریک امروز با شنا حفظ شد.':
+    rescueUsed(a,month)?'سهمیهٔ جبران با شنا در این ماه استفاده شده است.':
+    d.lunch||d.dinner?'برای جبران، هیچ وعده‌ای نباید امروز ثبت شده باشد.':
+    'سهمیهٔ ماهانه آماده است. دکمهٔ دوربین را بزن.';
+
+  const history=$('history');history.replaceChildren();
+  for(let i=6;i>=0;i--){
+    const date=new Date(Date.now()-i*86400000),key=dayKey(date),item=a.meals?.[key]||{};
+    const el=document.createElement('div');
+    el.className='day'+(completed(a,key)?' done':'');
+    const points=Number(item.lunch==='done')+Number(item.dinner==='done');
+    el.textContent=jalali(date,{month:'numeric',day:'numeric'})+
+      '\n'+(item.rescue?'🏊 شنا':`${fa(points)}/۲`);
+    history.append(el);
+  }
+  const rewards=$('rewards');rewards.replaceChildren();
+  if(score<20)rewards.textContent=`اولین پاداش در ${fa(20-score)} امتیاز دیگر باز می‌شود.`;
+  for(let n=20;n<=score;n+=20){
+    const row=document.createElement('div'),text=document.createElement('span'),btn=document.createElement('button');
+    row.className='row';
+    text.textContent=`🎁 ${fa(n)} امتیاز: ${suggestions[(n/20-1)%suggestions.length]} — `;
+    btn.textContent=a.rewards?.[n]?'دریافت شد؛ لغو':'علامت دریافت‌شده';
+    btn.onclick=()=>run(async()=>{
+      const account=await getAccount(current);
+      account.rewards??={};account.rewards[n]=!account.rewards[n];
+      await saveAccount(account);await render();
+    });
+    row.append(text,btn);rewards.append(row);
+  }
+  const board=$('leaderboard');board.replaceChildren();
+  const accounts=await allAccounts();
+  accounts.sort((x,y)=>scoreOf(y)-scoreOf(x)||x.name.localeCompare(y.name,'fa'));
+  accounts.forEach((x,i)=>{
+    const row=document.createElement('div');row.className='row';
+    if(x.name===current)row.style.fontWeight='bold';
+    row.textContent=`${fa(i+1)}. ${x.name} — ${fa(scoreOf(x))} امتیاز`;
+    board.append(row);
+  });
+}
+async function run(fn){
+  if(busy)return;
+  busy=true;
+  try{await fn()}catch(e){console.error(e);showMessage(e?.message||'عملیات انجام نشد.',!current)}
+  finally{busy=false}
+}
+function notify(text){
+  if('Notification'in window&&Notification.permission==='granted'){
+    try{new Notification('غذا بدون تبلت',{body:text});return}catch(e){console.warn(e)}
+  }
+  showMessage(text);
+}
+function praise(name,day,meal){
+  const id=`${name}:${day}:${meal}`;
+  if(praiseTimers.has(id))return;
+  praiseTimers.set(id,setTimeout(async()=>{
+    praiseTimers.delete(id);
+    try{
+      const a=await getAccount(name);
+      if(current===name&&a?.meals?.[day]?.[meal]==='done')
+        notify('آفرین! این وعده را بدون تبلت خوردی 🌱');
+    }catch(e){console.error(e)}
+  },300000));
+}
+async function markMeal(meal,type){
+  const a=await getAccount(current),day=dayKey(),month=monthKey();
+  a.meals??={};a.meals[day]??={};
+  const d=a.meals[day];
+  if(d.rescue)throw Error('امروز با شنا جبران شده و دیگر نمی‌توان وعده ثبت کرد.');
+  if(d[meal])throw Error('این وعده قبلاً ثبت شده است.');
+  if(type==='tablet'){
+    if(tabletUsed(a,month))throw Error('سهمیهٔ یک وعده با تبلت در این ماه استفاده شده است.');
+    d.month=month;
+  }
+  d[meal]=type;
+  await saveAccount(a);await render();
+  showMessage(type==='done'?'ثبت شد؛ یک امتیاز گرفتی.':'ثبت شد؛ این وعده امتیاز ندارد.');
+  if(type==='done')praise(current,day,meal);
+}
+function checkReminders(){
+  if(!current)return;
+  const minutes=tehranMinutes(),day=dayKey(),name=current;
+  getAccount(name).then(a=>{
+    if(!a||current!==name||a.meals?.[day]?.rescue)return;
+    const d=a.meals?.[day]||{};
+    const meal=minutes>=21*60&&!d.dinner?'شام':
+      minutes>=14*60&&!d.lunch?'ناهار':null;
+    if(!meal)return;
+    const key=`${name}:${day}:${meal}`;
+    if(checkReminders.last===key)return;
+    checkReminders.last=key;
+    notify(`یادت نره ${meal} امروز را ثبت کنی.`);
+  }).catch(console.error);
+}
+
+/* دوربین و تشخیص شنا */
+function elbowAngle(shoulder,elbow,wrist){
+  const a=Math.atan2(shoulder.y-elbow.y,shoulder.x-elbow.x);
+  const b=Math.atan2(wrist.y-elbow.y,wrist.x-elbow.x);
+  let angle=Math.abs((a-b)*180/Math.PI);
+  return angle>180?360-angle:angle;
+}
+function measurePose(points){
+  // MediaPipe: شانه چپ ۱۱، آرنج چپ ۱۳، مچ چپ ۱۵؛ سمت راست ۱۲، ۱۴، ۱۶.
+  const candidates=[];
+  for(const [s,e,w] of [[11,13,15],[12,14,16]]){
+    const arr=[points[s],points[e],points[w]];
+    if(arr.every(p=>p&&(p.visibility??1)>.65))
+      candidates.push({
+        quality:arr.reduce((sum,p)=>sum+(p.visibility??1),0),
+        angle:elbowAngle(...arr)
+      });
+  }
+  candidates.sort((a,b)=>b.quality-a.quality);
+  return candidates[0]?.angle??null;
+}
+async function startCamera(){
+  if(cameraRunning)return;
+  if(!navigator.mediaDevices?.getUserMedia)
+    throw Error('دوربین فقط در HTTPS یا localhost و مرورگر پشتیبانی‌شده کار می‌کند.');
+  const a=await getAccount(current),d=a.meals?.[dayKey()]||{};
+  if(d.lunch||d.dinner||d.rescue||rescueUsed(a,monthKey()))
+    throw Error('جبران با شنا برای امروز فعال نیست.');
+  $('cameraBox').hidden=false;
+  $('cameraStatus').textContent='در حال درخواست دسترسی دوربین...';
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({
+      audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}
+    });
+    $('video').srcObject=stream;
+    await $('video').play();
+    $('cameraStatus').textContent='در حال بارگذاری مدل تشخیص بدن...';
+    const vision=await import(`${poseBase}/vision_bundle.mjs`);
+    const fileset=await vision.FilesetResolver.forVisionTasks(`${poseBase}/wasm`);
+    landmarker=await vision.PoseLandmarker.createFromOptions(fileset,{
+      baseOptions:{modelAssetPath:poseModel,delegate:'CPU'},
+      runningMode:'VIDEO',numPoses:1,
+      minPoseDetectionConfidence:.6,minPosePresenceConfidence:.6,minTrackingConfidence:.6
+    });
+    pushups=0;phase='unknown';lastRep=0;sessionDay=dayKey();
+    $('pushupCount').textContent=fa(pushups);
+    cameraRunning=true;
+    $('cameraStatus').textContent='اول در حالت دست‌های صاف قرار بگیر، سپس پایین برو و دوباره بالا بیا.';
+    frameId=requestAnimationFrame(processFrame);
+  }catch(e){stopCamera();throw e}
+}
+function processFrame(){
+  if(!cameraRunning)return;
+  try{
+    const video=$('video');
+    if(video.readyState>=2){
+      const result=landmarker.detectForVideo(video,performance.now());
+      const points=result.landmarks?.[0];
+      const angle=points?measurePose(points):null;
+      if(angle===null){
+        $('cameraStatus').textContent='شانه، آرنج و مچ را واضح در قاب دوربین نشان بده.';
+      }else{
+        // حالت بالا > ۱۵۵ درجه؛ حالت پایین < ۱۰۵ درجه.
+        // پس از بالا رفتن دوباره، یک تکرار شمرده می‌شود.
+        if(angle>155){
+          if(phase==='down'&&performance.now()-lastRep>650){
+            pushups++;lastRep=performance.now();
+            $('pushupCount').textContent=fa(pushups);
+            if(pushups>=5){
+              $('cameraStatus').textContent='۵ شنا شمارش شد! دوربین را ببند و جبران را ثبت کن.';
+              stopCamera(false);
+              render().catch(console.error);
+              return;
+            }
+          }
+          phase='up';
+        }else if(angle<105&&phase==='up'){
+          phase='down';
+        }
+        $('cameraStatus').textContent=
+          `زاویهٔ آرنج: ${fa(Math.round(angle))}° | شنا: ${fa(pushups)} از ۵`;
+      }
+    }
+  }catch(e){
+    console.error(e);
+    $('cameraStatus').textContent='خطا در تشخیص حرکت؛ دوربین را ببند و دوباره امتحان کن.';
+    stopCamera(false);
+    return;
+  }
+  frameId=requestAnimationFrame(processFrame);
+}
+function stopCamera(hide=true){
+  cameraRunning=false;cancelAnimationFrame(frameId);
+  if(stream){for(const track of stream.getTracks())track.stop();stream=null}
+  $('video').srcObject=null;
+  if(landmarker){landmarker.close();landmarker=null}
+  if(hide)$('cameraBox').hidden=true;
+}
+
+$('goLogin').onclick=()=>showAuth(true);
+$('goSignup').onclick=()=>showAuth(false);
+$('signupBtn').onclick=()=>run(async()=>{
+  const name=$('signupName').value.trim(),password=$('signupPass').value;
+  if(name.length<2||name.length>30||password.length<8)
+    throw Error('نام کاربری باید ۲ تا ۳۰ نویسه و رمز حداقل ۸ نویسه باشد.');
+  if(await getAccount(name))throw Error('این نام کاربری قبلاً ساخته شده است.');
+  const salt=hex(crypto.getRandomValues(new Uint8Array(16)));
+  await saveAccount({name,salt,hash:await hash(password,salt),meals:{},rewards:{}});
+  $('signupPass').value='';
+  current=name;$('auth').hidden=true;$('app').hidden=false;$('cameraButton').hidden=false;
+  await render();checkReminders();
+});
+$('loginBtn').onclick=()=>run(async()=>{
+  const name=$('loginName').value.trim(),a=await getAccount(name);
+  if(!a||!sameHash(await hash($('loginPass').value,a.salt),a.hash))
+    throw Error('نام کاربری یا رمز عبور اشتباه است.');
+  $('loginPass').value='';
+  current=name;$('auth').hidden=true;$('app').hidden=false;$('cameraButton').hidden=false;
+  await render();checkReminders();
+});
+$('lunchBtn').onclick=()=>run(()=>markMeal('lunch','done'));
+$('dinnerBtn').onclick=()=>run(()=>markMeal('dinner','done'));
+$('tabletBtn').onclick=()=>run(async()=>{
+  const a=await getAccount(current),d=a.meals?.[dayKey()]||{};
+  const choices=[!d.lunch?'ناهار':null,!d.dinner?'شام':null].filter(Boolean);
+  if(!choices.length)return;
+  const answer=choices.length===1?choices[0]:prompt('کدام وعده را با تبلت خوردی؟ ناهار یا شام');
+  if(answer===null)return;
+  const selected=answer.trim();
+  if(!choices.includes(selected))throw Error('«ناهار» یا «شام» ثبت‌نشده را وارد کن.');
+  await markMeal(selected==='ناهار'?'lunch':'dinner','tablet');
+});
+$('cameraButton').onclick=()=>run(startCamera);
+$('stopCameraBtn').onclick=()=>stopCamera();
+$('rescueBtn').onclick=()=>run(async()=>{
+  if(pushups<5||sessionDay!==dayKey())throw Error('ابتدا امروز ۵ شنا با دوربین انجام بده.');
+  const a=await getAccount(current),day=dayKey(),month=monthKey();
+  a.meals??={};a.meals[day]??={};
+  const d=a.meals[day];
+  if(d.lunch||d.dinner||d.rescue||rescueUsed(a,month))
+    throw Error('جبران امروز مجاز نیست یا سهمیهٔ ماهانه مصرف شده است.');
+  d.rescue=true;d.month=month;
+  await saveAccount(a);
+  pushups=0;sessionDay=null;$('pushupCount').textContent='۰';
+  stopCamera();await render();
+  showMessage('استریک امروز با شنا حفظ شد؛ امتیاز غذا اضافه نشد.');
+});
+$('notifyBtn').onclick=()=>run(async()=>{
+  if(!('Notification'in window)){
+    showMessage('اعلان سیستمی در این محیط پشتیبانی نمی‌شود.');return;
+  }
+  const result=await Notification.requestPermission();
+  showMessage(result==='granted'?'اجازهٔ اعلان داده شد.':'اجازهٔ اعلان داده نشد.');
+});
+$('logoutBtn').onclick=()=>{
+  stopCamera();current=null;pushups=0;sessionDay=null;showAuth(true);
+};
+$('exportBtn').onclick=()=>run(async()=>{
+  const payload=JSON.stringify({
+    app:'meal-without-tablet',version:2,accounts:await allAccounts()
+  },null,2);
+  const url=URL.createObjectURL(new Blob([payload],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url;link.download='meal-without-tablet-backup.json';
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  showMessage('فایل پشتیبان دانلود شد.');
+});
+$('importFile').onchange=()=>run(async()=>{
+  const file=$('importFile').files[0];if(!file)return;
+  try{
+    const data=JSON.parse(await file.text());
+    if(data.app!=='meal-without-tablet'||![1,2].includes(data.version)||
+      !Array.isArray(data.accounts)||
+      data.accounts.some(a=>!a||typeof a.name!=='string'||
+        !/^[0-9a-f]{32}$/.test(a.salt)||!/^[0-9a-f]{64}$/.test(a.hash)||
+        !a.meals||typeof a.meals!=='object'||!a.rewards||typeof a.rewards!=='object')||
+      new Set(data.accounts.map(a=>a.name)).size!==data.accounts.length)
+      throw Error('فایل پشتیبان معتبر نیست.');
+    if(!confirm('همهٔ حساب‌های فعلی با فایل پشتیبان جایگزین شوند؟'))return;
+    stopCamera();await replaceAccounts(data.accounts);
+    current=null;showAuth(true);
+    showMessage('بازیابی انجام شد؛ وارد حساب شو.',true);
+  }finally{$('importFile').value=''}
+});
+(async()=>{
+  $('date').textContent=jalali();
+  try{
+    if(!('indexedDB'in window)||!globalThis.crypto?.subtle)
+      throw Error('IndexedDB یا Web Crypto در این محیط فعال نیست.');
+    db=await openDB();
+    if(navigator.storage?.persist)await navigator.storage.persist().catch(()=>false);
+    $('auth').hidden=false;
+  }catch(e){
+    $('fatal').hidden=false;
+    $('fatal').textContent=`برنامه به ذخیره‌سازی امن دسترسی ندارد: ${e.message} آن را از HTTPS باز کن؛ در WebView، DOM Storage باید فعال باشد.`;
+  }
+})();
+setInterval(()=>{
+  $('date').textContent=jalali();
+  if(current){checkReminders();render().catch(console.error)}
+},60000);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&cameraRunning)stopCamera();
+  if(!document.hidden&&current){checkReminders();render().catch(console.error)}
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "غذا بدون تبلت",
+  "short_name": "بدون تبلت",
+  "description": "ثبت وعده‌های بدون تبلت و پیگیری استریک",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eaffdf",
+  "theme_color": "#eaffdf",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
